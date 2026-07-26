@@ -15,6 +15,7 @@ pub(crate) async fn db(env: &Env) -> Result<DatabaseConnection, Box<dyn Error + 
         .sqlx_logging(false) // disable SQLx logging
         .sqlx_logging_level(log::LevelFilter::Info);
     let db = Database::connect(opt).await?;
-    db.get_schema_registry("app::entity::*").sync(&db).await?;
+    // todo Figure out where to put sync code. Doesn't make sense to run it here.
+    // db.get_schema_registry("app::entity::*").sync(&db).await?;
     Ok(db)
 }
