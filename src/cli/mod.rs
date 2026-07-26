@@ -160,6 +160,7 @@ impl Parsed {
             "127.0.0.1".to_string()
         }
     }
+
     pub fn port(&self) -> String {
         let option = self.inner.get("port");
 

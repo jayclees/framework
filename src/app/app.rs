@@ -3,11 +3,11 @@ use crate::http::error::HttpError;
 use crate::http::request::HttpRequest;
 use crate::routing::router::Router;
 use crate::support::logger::Logger;
+use crate::template::Reloader;
 use http_body_util::Full;
 use hyper::body::{Bytes, Incoming};
 use hyper::{Request, Response};
 use minijinja::context;
-use minijinja_autoreload::AutoReloader;
 use sea_orm::DatabaseConnection;
 use serde::Serialize;
 use serde_json::json;
@@ -21,7 +21,7 @@ pub struct App {
     env: Env,
     router: Arc<Router>,
     listener: TcpListener,
-    template: Option<AutoReloader>,
+    template: Option<Reloader>,
     db: Option<DatabaseConnection>,
     logger: Logger,
     state: Option<AppState>,
@@ -32,7 +32,7 @@ impl App {
         env: Env,
         router: Arc<Router>,
         listener: TcpListener,
-        template: Option<AutoReloader>,
+        template: Option<Reloader>,
         db: Option<DatabaseConnection>,
         logger: Logger,
         state: Option<AppState>,
@@ -65,17 +65,10 @@ impl App {
     where
         minijinja::Value: From<S>,
     {
-        let value = context! {
-            env => self.env,
-            ..context
-        };
         self.template
             .as_ref()
             .expect("Template reloader not set.")
-            .acquire_env()
-            .expect("Failed to resolve minijinja environment")
-            .get_template(name)?
-            .render(value)
+            .render(name, context, &self.env)
     }
 
     pub fn db(&self) -> Option<&DatabaseConnection> {
