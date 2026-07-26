@@ -1,13 +1,13 @@
+use crate::cli::Parsed;
 use serde::Serialize;
 use std::env;
-use std::fmt::{format, Debug};
-use crate::cli::Parsed;
+use std::fmt::Debug;
 
 #[derive(Debug, Serialize)]
 pub struct Env {
     env: AppEnv,
     debug: bool,
-    vite_url: Option<String>
+    vite_url: Option<String>,
 }
 
 impl Env {

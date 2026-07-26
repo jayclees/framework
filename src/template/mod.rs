@@ -1,18 +1,17 @@
 pub(crate) mod vite;
 
 use crate::env::Env;
+use crate::helper::is_production;
 use minijinja::{context, path_loader, Environment, ErrorKind};
 use minijinja_autoreload::AutoReloader;
+use serde::Serialize;
 use std::collections::HashMap;
 use std::env;
 use std::fs::OpenOptions;
 use std::io::Read;
 use std::path::PathBuf;
-use serde::Serialize;
 use tokio::sync::Mutex;
 use vite::ViteManifestChunk;
-use crate::app::App;
-use crate::helper::is_production;
 
 pub struct Reloader {
     pub(crate) inner: AutoReloader,
@@ -49,12 +48,14 @@ impl Reloader {
 
     pub fn render<S: Serialize>(&self, name: &str, context: S, env: &Env) -> Result<String, minijinja::Error>
     where
-        minijinja::Value: From<S> {
+        minijinja::Value: From<S>,
+    {
         let value = context! {
             env => env,
             vite_manifest => Self::load_vite_manifest(),
             ..context
         };
+
         self.inner
             .acquire_env()
             .expect("Failed to resolve minijinja environment")

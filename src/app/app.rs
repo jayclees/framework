@@ -1,4 +1,5 @@
-use crate::env::{AppEnv, Env};
+use crate::env::Env;
+use crate::helper::is_local;
 use crate::http::error::HttpError;
 use crate::http::request::HttpRequest;
 use crate::routing::router::Router;
@@ -105,21 +106,13 @@ impl App {
         }
     }
 
-    pub fn is_production(&self) -> bool {
-        self.env.env() == &AppEnv::Production
-    }
-
-    pub fn is_local(&self) -> bool {
-        self.env.env() == &AppEnv::Local
-    }
-
     pub(crate) fn error(
         &self,
         error: &HttpError,
         json: bool,
     ) -> Result<Response<Full<Bytes>>, HttpError> {
         let mut builder = Response::builder().status(error.code());
-        let msg = if self.is_local() {
+        let msg = if is_local() {
             error.message()
         } else {
             self.error_message(error.code())

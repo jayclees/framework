@@ -32,8 +32,8 @@ macro_rules! log {
 
 pub use log;
 
-use std::env;
 use crate::env::AppEnv;
+use std::env;
 
 pub fn is_local() -> bool {
     let var = env::var("APP_ENV").expect("APP_ENV not set.");
