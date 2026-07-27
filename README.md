@@ -1,7 +1,3 @@
-# NOT YET READY!
-
-This framework is still in active development and not ready for use.
-
 # Sturdy Framework
 
 A Rust-based framework for the modern web.
