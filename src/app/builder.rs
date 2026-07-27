@@ -4,20 +4,17 @@ use crate::database::db;
 use crate::env::Env;
 use crate::routing::router::Router;
 use crate::support::logger::Logger;
-use crate::template::Reloader;
+use crate::template::Template;
 use std::any::Any;
 use std::path::PathBuf;
 use std::sync::Arc;
 use tokio::net::{TcpListener, ToSocketAddrs};
 
 pub struct Builder<A: 'static + ToSocketAddrs> {
-    root: PathBuf,
-    env: Option<Env>,
-    // router: Option<Arc<Router>>,
+    env: Arc<Env>,
     router: Option<Router>,
     listen_addr: Option<A>,
     template: Option<bool>,
-    // db: Option<Pin<Box<dyn Future<Output=Result<DatabaseConnection, Box<dyn Error + Send + Sync>>>>>>,
     db: Option<bool>,
     state: Option<AppState>,
 }
@@ -25,8 +22,7 @@ pub struct Builder<A: 'static + ToSocketAddrs> {
 impl<A: 'static + ToSocketAddrs> Builder<A> {
     pub fn new(root: PathBuf, cli_args: Parsed) -> Builder<A> {
         Builder {
-            root,
-            env: Some(Env::init(cli_args)),
+            env: Arc::new(Env::init(root, cli_args)),
             router: None,
             listen_addr: None,
             template: None,
@@ -66,18 +62,19 @@ impl<A: 'static + ToSocketAddrs> Builder<A> {
     }
 
     pub async fn build(&mut self) -> App {
-        let env = self.env.take().unwrap();
+        let env = self.env.clone();
+        let root = env.root();
         let db = if let Some(enabled) = self.db
             && enabled
         {
-            Some(db(&env).await.unwrap())
+            Some(db(env.clone()).await.unwrap())
         } else {
             None
         };
         let reloader = if let Some(enabled) = self.template
             && enabled
         {
-            Some(Reloader::new(self.root.clone()))
+            Some(Template::new(env.clone()))
         } else {
             None
         };
@@ -90,7 +87,7 @@ impl<A: 'static + ToSocketAddrs> Builder<A> {
                 .unwrap(),
             reloader,
             db,
-            Logger::new(self.root.clone()),
+            Logger::new(root),
             self.state.take(),
             // todo allow user defined args for `cargo run -- --custom=args`
         )

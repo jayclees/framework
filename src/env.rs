@@ -2,23 +2,30 @@ use crate::cli::Parsed;
 use serde::Serialize;
 use std::env;
 use std::fmt::Debug;
+use std::path::PathBuf;
 
 #[derive(Debug, Serialize)]
 pub struct Env {
+    root: PathBuf,
     env: AppEnv,
     debug: bool,
     vite_url: Option<String>,
 }
 
 impl Env {
-    pub(crate) fn init(cli_args: Parsed) -> Env {
+    pub(crate) fn init(root: PathBuf, cli_args: Parsed) -> Env {
         dotenvy::dotenv().expect("Failed to load .env");
 
         Env {
+            root,
             env: env::var("APP_ENV").expect("APP_ENV not set").into(),
             debug: Self::parse_bool("APP_DEBUG"),
             vite_url: env::var("VITE_URL").map_or(Some(cli_args.vite_url()), |url| Some(url)),
         }
+    }
+
+    pub fn root(&self) -> PathBuf {
+        self.root.clone()
     }
 
     pub fn env(&self) -> &AppEnv {
@@ -44,6 +51,12 @@ impl Env {
         }
     }
 }
+
+// impl Into<minijinja::Value> for &Env {
+//     fn into(self) -> Value {
+//
+//     }
+// }
 
 #[derive(Debug, Serialize, PartialEq)]
 pub enum AppEnv {

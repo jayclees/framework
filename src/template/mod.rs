@@ -3,50 +3,40 @@ pub(crate) mod vite;
 use crate::env::Env;
 use crate::helper::is_production;
 use minijinja::{context, path_loader, Environment, ErrorKind};
-use minijinja_autoreload::AutoReloader;
 use serde::Serialize;
 use std::collections::HashMap;
-use std::env;
 use std::fs::OpenOptions;
 use std::io::Read;
-use std::path::PathBuf;
+use std::sync::Arc;
 use tokio::sync::Mutex;
 use vite::ViteManifestChunk;
 
-pub struct Reloader {
-    pub(crate) inner: AutoReloader,
+pub struct Template {
+    inner: Environment<'static>,
+    env: Arc<Env>,
     vite_manifest: Mutex<Option<HashMap<String, ViteManifestChunk>>>,
 }
 
-impl Reloader {
-    pub(crate) fn new(root: PathBuf) -> Reloader {
-        Reloader {
-            // The closure is invoked every time the environment is outdated to recreate it.
-            inner: AutoReloader::new(move |notifier| {
-                // If DISABLE_AUTORELOAD is set, then the path tracking is disabled.
-                let disable_autoreload = env::var("DISABLE_AUTORELOAD").as_deref() == Ok("1");
-                // If FAST_AUTORELOAD is set, then fast reloading is enabled.
-                let fast_autoreload = env::var("FAST_AUTORELOAD").as_deref() == Ok("1");
-                let template_path = root.join("resource/template");
-                let mut env = Environment::new();
-                env.set_loader(path_loader(&template_path));
+impl Template {
+    pub(crate) fn new(env: Arc<Env>) -> Template {
+        let vite_manifest = Mutex::new(Self::load_vite_manifest());
+        let mut inner = Environment::new();
+        let template_path = env.root().join("resource/template");
+        inner.set_loader(path_loader(&template_path));
 
-                if fast_autoreload {
-                    notifier.set_fast_reload(true);
-                }
-
-                // if watch_path is never called, no fs watcher is created
-                if !disable_autoreload {
-                    notifier.watch_path(&template_path, true);
-                }
-
-                Ok(env)
-            }),
-            vite_manifest: Mutex::new(Self::load_vite_manifest()),
+        Template {
+            inner,
+            env,
+            vite_manifest,
         }
     }
 
-    pub fn render<S: Serialize>(&self, name: &str, context: S, env: &Env) -> Result<String, minijinja::Error>
+    pub fn render<S: Serialize>(
+        &self,
+        name: &str,
+        context: S,
+        env: &Env,
+    ) -> Result<String, minijinja::Error>
     where
         minijinja::Value: From<S>,
     {
@@ -57,8 +47,6 @@ impl Reloader {
         };
 
         self.inner
-            .acquire_env()
-            .expect("Failed to resolve minijinja environment")
             .get_template(name)?
             .render(value)
     }

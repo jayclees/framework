@@ -2,9 +2,10 @@ use crate::env::Env;
 use sea_orm::{ConnectOptions, Database, DatabaseConnection};
 use std::env;
 use std::error::Error;
+use std::sync::Arc;
 use std::time::Duration;
 
-pub(crate) async fn db(env: &Env) -> Result<DatabaseConnection, Box<dyn Error + Send + Sync>> {
+pub(crate) async fn db(env: Arc<Env>) -> Result<DatabaseConnection, Box<dyn Error + Send + Sync>> {
     let mut opt = ConnectOptions::new(env::var("DATABASE_URL")?);
     opt.max_connections(100)
         .min_connections(5)

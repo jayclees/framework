@@ -4,7 +4,7 @@ use crate::http::error::HttpError;
 use crate::http::request::HttpRequest;
 use crate::routing::router::Router;
 use crate::support::logger::Logger;
-use crate::template::Reloader;
+use crate::template::Template;
 use http_body_util::Full;
 use hyper::body::{Bytes, Incoming};
 use hyper::{Request, Response};
@@ -19,10 +19,10 @@ use tokio::net::TcpListener;
 pub(crate) type AppState = Box<dyn Any + Send + Sync>;
 
 pub struct App {
-    env: Env,
+    env: Arc<Env>,
     router: Arc<Router>,
     listener: TcpListener,
-    template: Option<Reloader>,
+    template: Option<Template>,
     db: Option<DatabaseConnection>,
     logger: Logger,
     state: Option<AppState>,
@@ -30,10 +30,10 @@ pub struct App {
 
 impl App {
     pub fn init(
-        env: Env,
+        env: Arc<Env>,
         router: Arc<Router>,
         listener: TcpListener,
-        template: Option<Reloader>,
+        template: Option<Template>,
         db: Option<DatabaseConnection>,
         logger: Logger,
         state: Option<AppState>,
