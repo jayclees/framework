@@ -34,16 +34,23 @@ impl Template {
     pub fn render<S: Serialize>(
         &self,
         name: &str,
-        context: S,
+        context: Option<S>,
         env: &Env,
     ) -> Result<String, minijinja::Error>
     where
         minijinja::Value: From<S>,
     {
-        let value = context! {
-            env => env,
-            vite_manifest => Self::load_vite_manifest(),
-            ..context
+        let value = if context.is_some() {
+            context! {
+                env => env,
+                vite_manifest => Self::load_vite_manifest(),
+                ..context.unwrap()
+            }
+        } else {
+            context! {
+                env => env,
+                vite_manifest => Self::load_vite_manifest(),
+            }
         };
 
         self.inner

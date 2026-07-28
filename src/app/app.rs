@@ -62,7 +62,7 @@ impl App {
             .unwrap()
     }
 
-    pub fn template<S: Serialize>(&self, name: &str, context: S) -> Result<String, minijinja::Error>
+    pub fn template<S: Serialize>(&self, name: &str, context: Option<S>) -> Result<String, minijinja::Error>
     where
         minijinja::Value: From<S>,
     {
@@ -123,7 +123,7 @@ impl App {
         } else {
             self.template(
                 "errors/default.html",
-                context!(code => error.code(), message => msg),
+                Some(context!(code => error.code(), message => msg)),
             )
             .unwrap()
         };
