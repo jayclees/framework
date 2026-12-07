@@ -318,7 +318,7 @@ impl Reconciled {
 
 #[cfg(test)]
 mod tests {
-    use crate::action::{Action, Responsable};
+    use crate::action::{Action, Response};
     use crate::app::App;
     use crate::http::error::HttpError;
     use crate::http::request::HttpRequest;
@@ -655,8 +655,8 @@ mod tests {
             &self,
             _app: &App,
             _request: HttpRequest,
-        ) -> Result<Box<dyn Responsable>, HttpError> {
-            Ok(Box::new("hello".to_string()))
+        ) -> Result<Response, HttpError> {
+            Ok(Response::html("hello".to_string()))
         }
     }
 }

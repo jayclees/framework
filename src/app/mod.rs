@@ -8,7 +8,7 @@ use http_body_util::Full;
 use hyper::body::{Bytes, Incoming};
 use hyper::rt::Executor;
 use hyper::service::service_fn;
-use hyper::{Request, Response};
+use hyper::{Request, Response as HyperResponse};
 use hyper_util::rt::TokioIo;
 use hyper_util::server::conn::auto;
 use std::error::Error;
@@ -61,7 +61,7 @@ pub async fn run(app: Arc<App>) -> Result<(), Box<dyn Error + Send + Sync>> {
 async fn handle_request(
     app: Arc<App>,
     request: Request<Incoming>,
-) -> Result<Response<Full<Bytes>>, HttpError> {
+) -> Result<HyperResponse<Full<Bytes>>, HttpError> {
     let wants_json = if let Some(accepts) = request.headers().get("Accept") {
         accepts == "application/json"
     } else {
@@ -73,12 +73,12 @@ async fn handle_request(
         Ok(option) => match option {
             Some(result) => {
                 if let Err(err) = &result {
-                    return app.error(err, wants_json);
+                    return Ok(app.error(err, wants_json));
                 }
 
-                result
+                Ok(result?.consume())
             }
-            None => app.error(
+            None => Ok(app.error(
                 &HttpError::new(
                     404,
                     if wants_json {
@@ -89,7 +89,7 @@ async fn handle_request(
                     .to_owned(),
                 ),
                 wants_json,
-            ),
+            )),
         },
         Err(error) => {
             // Caught panic. Send details if app is local and debug is enabled
@@ -101,7 +101,7 @@ async fn handle_request(
                 "Unknown panic."
             };
 
-            app.error(&HttpError::new(500, msg.to_string()), false)
+            Ok(app.error(&HttpError::new(500, msg.to_string()), false))
         }
     }
 }

@@ -1,3 +1,4 @@
+use crate::action::Response;
 use crate::env::Env;
 use crate::helper::is_local;
 use crate::http::error::HttpError;
@@ -5,15 +6,15 @@ use crate::http::request::HttpRequest;
 use crate::routing::router::Router;
 use crate::support::logger::Logger;
 use crate::template::Template;
-use http_body_util::Full;
+use hyper::{Request, Response as HyperResponse};
 use hyper::body::{Bytes, Incoming};
-use hyper::{Request, Response};
 use minijinja::context;
 use sea_orm::DatabaseConnection;
 use serde::Serialize;
 use serde_json::json;
 use std::any::Any;
 use std::sync::Arc;
+use http_body_util::Full;
 use tokio::net::TcpListener;
 
 pub(crate) type AppState = Box<dyn Any + Send + Sync>;
@@ -62,7 +63,11 @@ impl App {
             .unwrap()
     }
 
-    pub fn template<S: Serialize>(&self, name: &str, context: Option<S>) -> Result<String, minijinja::Error>
+    pub fn template<S: Serialize>(
+        &self,
+        name: &str,
+        context: Option<S>,
+    ) -> Result<String, minijinja::Error>
     where
         minijinja::Value: From<S>,
     {
@@ -79,7 +84,7 @@ impl App {
     pub async fn dispatch(
         &self,
         request: Request<Incoming>,
-    ) -> Option<Result<Response<Full<Bytes>>, HttpError>> {
+    ) -> Option<Result<Response, HttpError>> {
         let result = &self.router.resolve(&request);
         match result {
             Ok(route) => match route {
@@ -92,7 +97,7 @@ impl App {
                     {
                         Ok(result) => {
                             route.action().log().await;
-                            Some(result.to_response())
+                            Some(Ok(result))
                         }
                         Err(e) => Some(Err(e)),
                     }
@@ -110,25 +115,25 @@ impl App {
         &self,
         error: &HttpError,
         json: bool,
-    ) -> Result<Response<Full<Bytes>>, HttpError> {
-        let mut builder = Response::builder().status(error.code());
+    ) -> HyperResponse<Full<Bytes>> {
         let msg = if is_local() {
             error.message()
         } else {
             self.error_message(error.code())
         };
-        let content = if json {
-            builder = builder.header("Content-Type", "application/json");
-            json!({"code": error.code(), "message": msg}).to_string()
+        if json {
+            Response::json(
+                json!({"code": error.code(), "message": msg}),
+            ).consume()
         } else {
-            self.template(
-                "errors/default.html",
-                Some(context!(code => error.code(), message => msg)),
-            )
-            .unwrap()
-        };
-
-        Ok(builder.body(Full::new(Bytes::from(content))).unwrap())
+            let result = self
+                .template(
+                    "errors/default.html",
+                    Some(context!(code => error.code(), message => msg)),
+                )
+                .unwrap();
+            Response::html(result).consume()
+        }
     }
 
     fn error_message(&self, code: u16) -> String {

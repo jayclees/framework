@@ -1,55 +1,49 @@
-use crate::http::error::HttpError;
 use http_body_util::Full;
 use hyper::body::Bytes;
-use hyper::Response;
+use hyper::header::HeaderValue;
 use serde_json::Value;
+use hyper::Response as HyperResponse;
 
-pub trait Responsable: Send {
-    fn to_response(&self) -> Result<Response<Full<Bytes>>, HttpError>;
+pub struct Response {
+    inner: Option<HyperResponse<Full<Bytes>>>,
 }
 
-impl Responsable for String {
-    fn to_response(&self) -> Result<Response<Full<Bytes>>, HttpError> {
-        let slice = self.to_string();
-        Ok(Response::new(Full::new(Bytes::from(slice))))
+impl Response {
+    pub fn consume(&mut self) -> HyperResponse<Full<Bytes>> {
+        self.inner.take().unwrap()
+    }
+
+    pub fn html(html: String) -> Response {
+        let mut response = Response {
+            inner: Some(hyper(html)),
+        };
+
+        response
+            .inner
+            .as_mut()
+            .unwrap()
+            .headers_mut()
+            .insert("Content-Type", HeaderValue::from_static("text/html"));
+
+        response
+    }
+
+    pub fn json(json: Value) -> Response {
+        let mut response = Response {
+            inner: Some(hyper(json.to_string())),
+        };
+
+        response
+            .inner
+            .as_mut()
+            .unwrap()
+            .headers_mut()
+            .insert("Content-Type", HeaderValue::from_static("application/json"));
+
+        response
     }
 }
 
-impl Responsable for &str {
-    fn to_response(&self) -> Result<Response<Full<Bytes>>, HttpError> {
-        Ok(Response::new(Full::new(Bytes::from(self.clone().to_owned()))))
-    }
-}
-
-impl Responsable for Vec<usize> {
-    fn to_response(&self) -> Result<Response<Full<Bytes>>, HttpError> {
-        let json = serde_json::to_string(&self).unwrap();
-
-        Ok(Response::builder()
-            .header("Content-Type", "application/json")
-            .body(Full::new(Bytes::from(json)))
-            .unwrap())
-    }
-}
-
-impl<const N: usize> Responsable for [usize; N] {
-    fn to_response(&self) -> Result<Response<Full<Bytes>>, HttpError> {
-        let json = serde_json::to_string(&self.to_vec()).unwrap();
-
-        Ok(Response::builder()
-            .header("Content-Type", "application/json")
-            .body(Full::new(Bytes::from(json)))
-            .unwrap())
-    }
-}
-
-impl Responsable for Value {
-    fn to_response(&self) -> Result<Response<Full<Bytes>>, HttpError> {
-        let json = serde_json::to_string(&self).unwrap();
-
-        Ok(Response::builder()
-            .header("Content-Type", "application/json")
-            .body(Full::new(Bytes::from(json)))
-            .unwrap())
-    }
+fn hyper(html: String) -> HyperResponse<Full<Bytes>> {
+    HyperResponse::new(Full::new(Bytes::from(html)))
 }
