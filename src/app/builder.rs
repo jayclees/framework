@@ -4,7 +4,6 @@ use crate::database::db;
 use crate::env::Env;
 use crate::routing::router::Router;
 use crate::support::logger::Logger;
-use crate::template::Template;
 use std::any::Any;
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -71,13 +70,6 @@ impl<A: 'static + ToSocketAddrs> Builder<A> {
         } else {
             None
         };
-        let reloader = if let Some(enabled) = self.template
-            && enabled
-        {
-            Some(Template::new(env.clone()))
-        } else {
-            None
-        };
 
         App::init(
             env,
@@ -85,7 +77,6 @@ impl<A: 'static + ToSocketAddrs> Builder<A> {
             TcpListener::bind(self.listen_addr.take().unwrap())
                 .await
                 .unwrap(),
-            reloader,
             db,
             Logger::new(root),
             self.state.take(),

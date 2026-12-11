@@ -73,23 +73,25 @@ async fn handle_request(
         Ok(option) => match option {
             Some(result) => {
                 if let Err(err) = &result {
-                    return Ok(app.error(err, wants_json));
+                    return Ok(app.error(err, wants_json).await);
                 }
 
                 Ok(result?.consume())
             }
-            None => Ok(app.error(
-                &HttpError::new(
-                    404,
-                    if wants_json {
-                        "Endpoint not found."
-                    } else {
-                        "Page not found."
-                    }
-                    .to_owned(),
-                ),
-                wants_json,
-            )),
+            None => Ok(app
+                .error(
+                    &HttpError::new(
+                        404,
+                        if wants_json {
+                            "Endpoint not found."
+                        } else {
+                            "Page not found."
+                        }
+                        .to_owned(),
+                    ),
+                    wants_json,
+                )
+                .await),
         },
         Err(error) => {
             // Caught panic. Send details if app is local and debug is enabled
@@ -101,7 +103,9 @@ async fn handle_request(
                 "Unknown panic."
             };
 
-            Ok(app.error(&HttpError::new(500, msg.to_string()), false))
+            Ok(app
+                .error(&HttpError::new(500, msg.to_string()), false)
+                .await)
         }
     }
 }

@@ -5,16 +5,14 @@ use crate::http::error::HttpError;
 use crate::http::request::HttpRequest;
 use crate::routing::router::Router;
 use crate::support::logger::Logger;
-use crate::template::Template;
-use hyper::{Request, Response as HyperResponse};
+use http_body_util::Full;
 use hyper::body::{Bytes, Incoming};
-use minijinja::context;
+use hyper::{Request, Response as HyperResponse};
+use reqwest::{Client, Error};
 use sea_orm::DatabaseConnection;
-use serde::Serialize;
-use serde_json::json;
+use serde_json::{Value, json};
 use std::any::Any;
 use std::sync::Arc;
-use http_body_util::Full;
 use tokio::net::TcpListener;
 
 pub(crate) type AppState = Box<dyn Any + Send + Sync>;
@@ -23,7 +21,7 @@ pub struct App {
     env: Arc<Env>,
     router: Arc<Router>,
     listener: TcpListener,
-    template: Option<Template>,
+    // template: Option<Template>,
     db: Option<DatabaseConnection>,
     logger: Logger,
     state: Option<AppState>,
@@ -34,7 +32,7 @@ impl App {
         env: Arc<Env>,
         router: Arc<Router>,
         listener: TcpListener,
-        template: Option<Template>,
+        // template: Option<Template>,
         db: Option<DatabaseConnection>,
         logger: Logger,
         state: Option<AppState>,
@@ -43,7 +41,7 @@ impl App {
             env,
             router,
             listener,
-            template,
+            // template,
             db,
             logger,
             state,
@@ -63,18 +61,25 @@ impl App {
             .unwrap()
     }
 
-    pub fn template<S: Serialize>(
-        &self,
-        name: &str,
-        context: Option<S>,
-    ) -> Result<String, minijinja::Error>
-    where
-        minijinja::Value: From<S>,
-    {
-        self.template
-            .as_ref()
-            .expect("Template reloader not set.")
-            .render(name, context, &self.env)
+    pub async fn template(&self, view: &str, data: Option<Value>) -> Result<String, Error> {
+        let result = Client::builder()
+            .build()?
+            .post("http://127.0.0.1:3333")
+            .header("Accept", "text/html")
+            .json(&{
+                let data = data.unwrap_or_else(|| json!({}));
+                json!({
+                    "view": view,
+                    "data": data,
+                })
+            })
+            .send()
+            .await;
+
+        match result {
+            Ok(response) => Ok(response.text().await?),
+            Err(error) => Err(error),
+        }
     }
 
     pub fn db(&self) -> Option<&DatabaseConnection> {
@@ -111,28 +116,28 @@ impl App {
         }
     }
 
-    pub(crate) fn error(
-        &self,
-        error: &HttpError,
-        json: bool,
-    ) -> HyperResponse<Full<Bytes>> {
+    pub(crate) async fn error(&self, error: &HttpError, json: bool) -> HyperResponse<Full<Bytes>> {
         let msg = if is_local() {
             error.message()
         } else {
             self.error_message(error.code())
         };
         if json {
-            Response::json(
-                json!({"code": error.code(), "message": msg}),
-            ).consume()
+            Response::json(json!({"code": error.code(), "message": msg})).consume()
         } else {
             let result = self
                 .template(
-                    "errors/default.html",
-                    Some(context!(code => error.code(), message => msg)),
+                    "errors/default.view",
+                    Some(json!({
+                        "code": error.code(),
+                        "message": msg,
+                    })),
                 )
-                .unwrap();
-            Response::html(result).consume()
+                .await;
+            match result {
+                Ok(html) => Response::html(html).consume(),
+                Err(err) => panic!("Failed generating error page.\n{err}"),
+            }
         }
     }
 
