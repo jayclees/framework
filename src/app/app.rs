@@ -7,8 +7,8 @@ use crate::routing::router::Router;
 use crate::support::logger::Logger;
 use http_body_util::Full;
 use hyper::body::{Bytes, Incoming};
-use hyper::{Request, Response as HyperResponse};
-use reqwest::{Client, Error};
+use hyper::{Request, Response as HyperResponse, StatusCode};
+use reqwest::{Client, Error as ReqwestError};
 use sea_orm::DatabaseConnection;
 use serde_json::{Value, json};
 use std::any::Any;
@@ -61,7 +61,7 @@ impl App {
             .unwrap()
     }
 
-    pub async fn template(&self, view: &str, data: Option<Value>) -> Result<String, Error> {
+    pub async fn template(&self, view: &str, data: Option<Value>) -> Result<String, ReqwestError> {
         let result = Client::builder()
             .build()?
             .post("http://127.0.0.1:3333")
@@ -75,7 +75,6 @@ impl App {
             })
             .send()
             .await;
-
         match result {
             Ok(response) => Ok(response.text().await?),
             Err(error) => Err(error),
@@ -135,8 +134,19 @@ impl App {
                 )
                 .await;
             match result {
-                Ok(html) => Response::html(html).consume(),
-                Err(err) => panic!("Failed generating error page.\n{err}"),
+                Ok(html) => Response::html(html).status(error.code_enum()).consume(),
+                Err(err) => {
+                    // todo send errors only if app is in local mode
+                    Response::text(format!(
+                        "Error sending request to view server.\nStatus: {}\nMessage: {err}",
+                        match err.status() {
+                            Some(status) => status.to_string(),
+                            None => "(unknown)".to_owned(),
+                        }
+                    ))
+                        .status(StatusCode::INTERNAL_SERVER_ERROR)
+                        .consume()
+                },
             }
         }
     }
