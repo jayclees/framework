@@ -1,7 +1,6 @@
 use hyper::StatusCode;
 use serde::Serialize;
 use std::fmt;
-use hyper::http::status::InvalidStatusCode;
 
 #[derive(Debug, Clone, Serialize)]
 pub struct HttpError {

@@ -12,6 +12,8 @@ use reqwest::{Client, Error as ReqwestError};
 use sea_orm::DatabaseConnection;
 use serde_json::{Value, json};
 use std::any::Any;
+use std::env;
+use std::net::ToSocketAddrs;
 use std::sync::Arc;
 use tokio::net::TcpListener;
 
@@ -64,7 +66,16 @@ impl App {
     pub async fn template(&self, view: &str, data: Option<Value>) -> Result<String, ReqwestError> {
         let result = Client::builder()
             .build()?
-            .post("http://127.0.0.1:3333")
+            .post(format!(
+                "http://{}",
+                env::var("VIEW_URL")
+                    .expect("VIEW_URL env not found.")
+                    .to_socket_addrs()
+                    .unwrap()
+                    .next()
+                    .unwrap()
+                    .to_string()
+            ))
             .header("Accept", "text/html")
             .json(&{
                 let data = data.unwrap_or_else(|| json!({}));
@@ -144,9 +155,9 @@ impl App {
                             None => "(unknown)".to_owned(),
                         }
                     ))
-                        .status(StatusCode::INTERNAL_SERVER_ERROR)
-                        .consume()
-                },
+                    .status(StatusCode::INTERNAL_SERVER_ERROR)
+                    .consume()
+                }
             }
         }
     }
