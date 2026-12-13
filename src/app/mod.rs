@@ -70,29 +70,22 @@ async fn handle_request(
 
     // Catch panics within app.dispatch()
     match AssertUnwindSafe(app.dispatch(request)).catch_unwind().await {
-        Ok(option) => match option {
-            Some(result) => {
-                if let Err(err) = &result {
-                    return Ok(app.error(err, wants_json).await);
-                }
-
-                Ok(result?.consume())
+        Ok(Some(result)) => {
+            if let Err(err) = &result {
+                let response = app.error(err, wants_json).await;
+                return Ok(response);
             }
-            None => Ok(app
-                .error(
-                    &HttpError::new(
-                        404,
-                        if wants_json {
-                            "Endpoint not found."
-                        } else {
-                            "Page not found."
-                        }
-                        .to_owned(),
-                    ),
-                    wants_json,
-                )
-                .await),
-        },
+
+            Ok(result?.consume())
+        }
+        Ok(None) => {
+            let msg = match wants_json {
+                true => "Endpoint not found.",
+                false => "Page not found.",
+            }
+            .to_owned();
+            Ok(app.error(&HttpError::new(404, msg), wants_json).await)
+        }
         Err(error) => {
             // Caught panic. Send details if app is local and debug is enabled
             let msg = if let Some(msg) = error.downcast_ref::<&str>() {

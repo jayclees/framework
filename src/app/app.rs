@@ -1,8 +1,8 @@
-use crate::action::Response;
 use crate::env::Env;
 use crate::helper::is_local;
 use crate::http::error::HttpError;
 use crate::http::request::HttpRequest;
+use crate::http::response::Response;
 use crate::routing::router::Router;
 use crate::support::logger::Logger;
 use http_body_util::Full;
@@ -74,7 +74,6 @@ impl App {
                     .unwrap()
                     .next()
                     .unwrap()
-                    .to_string()
             ))
             .header("Accept", "text/html")
             .json(&{

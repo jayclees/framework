@@ -318,7 +318,7 @@ impl Reconciled {
 
 #[cfg(test)]
 mod tests {
-    use crate::action::{Action, Response};
+    use crate::action::Action;
     use crate::app::App;
     use crate::http::error::HttpError;
     use crate::http::request::HttpRequest;
@@ -326,6 +326,7 @@ mod tests {
     use async_trait::async_trait;
     use hyper::Method;
     use std::sync::LazyLock;
+    use crate::http::response::Response;
 
     static ROUTER: LazyLock<Router> = LazyLock::new(|| Router::new(register_routes));
 

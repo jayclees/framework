@@ -1,10 +1,9 @@
 pub mod helper;
-pub mod response;
 
-pub use crate::action::response::Response;
 use crate::app::App;
 use crate::http::error::HttpError;
 use crate::http::request::HttpRequest;
+use crate::http::response::Response;
 use async_trait::async_trait;
 use std::fmt::Debug;
 

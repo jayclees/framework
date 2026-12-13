@@ -4,6 +4,7 @@ use hyper::header::{HeaderValue, IntoHeaderName};
 use hyper::{HeaderMap, Response as HyperResponse, StatusCode};
 use serde_json::Value;
 
+#[derive(Debug)]
 pub struct Response {
     inner: Option<HyperResponse<Full<Bytes>>>,
 }
@@ -77,6 +78,6 @@ impl Response {
     }
 }
 
-fn hyper(html: String) -> HyperResponse<Full<Bytes>> {
+pub fn hyper(html: String) -> HyperResponse<Full<Bytes>> {
     HyperResponse::new(Full::new(Bytes::from(html)))
 }
