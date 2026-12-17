@@ -1,14 +1,14 @@
 pub mod app;
 pub mod builder;
 
-use crate::http::error::HttpError;
+use crate::http::error::ErrorKind;
 pub use app::App;
 use futures::FutureExt;
 use http_body_util::Full;
 use hyper::body::{Bytes, Incoming};
 use hyper::rt::Executor;
 use hyper::service::service_fn;
-use hyper::{Request, Response as HyperResponse};
+use hyper::{Request, Response as HyperResponse, StatusCode};
 use hyper_util::rt::TokioIo;
 use hyper_util::server::conn::auto;
 use std::error::Error;
@@ -61,7 +61,7 @@ pub async fn run(app: Arc<App>) -> Result<(), Box<dyn Error + Send + Sync>> {
 async fn handle_request(
     app: Arc<App>,
     request: Request<Incoming>,
-) -> Result<HyperResponse<Full<Bytes>>, HttpError> {
+) -> Result<HyperResponse<Full<Bytes>>, ErrorKind> {
     let wants_json = if let Some(accepts) = request.headers().get("Accept") {
         accepts == "application/json"
     } else {
@@ -70,22 +70,8 @@ async fn handle_request(
 
     // Catch panics within app.dispatch()
     match AssertUnwindSafe(app.dispatch(request)).catch_unwind().await {
-        Ok(Some(result)) => {
-            if let Err(err) = &result {
-                let response = app.error(err, wants_json).await;
-                return Ok(response);
-            }
-
-            Ok(result?.consume())
-        }
-        Ok(None) => {
-            let msg = match wants_json {
-                true => "Endpoint not found.",
-                false => "Page not found.",
-            }
-            .to_owned();
-            Ok(app.error(&HttpError::new(404, msg), wants_json).await)
-        }
+        Ok(Ok(mut result)) => Ok(result.consume()),
+        Ok(Err(err)) => Ok(app.render_error(err, wants_json).await),
         Err(error) => {
             // Caught panic. Send details if app is local and debug is enabled
             let msg = if let Some(msg) = error.downcast_ref::<&str>() {
@@ -94,10 +80,14 @@ async fn handle_request(
                 msg
             } else {
                 "Unknown panic."
-            };
+            }
+            .to_string();
 
             Ok(app
-                .error(&HttpError::new(500, msg.to_string()), false)
+                .render_error(
+                    ErrorKind::http(StatusCode::INTERNAL_SERVER_ERROR, Some(msg)),
+                    false,
+                )
                 .await)
         }
     }

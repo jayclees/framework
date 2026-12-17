@@ -320,13 +320,13 @@ impl Reconciled {
 mod tests {
     use crate::action::Action;
     use crate::app::App;
-    use crate::http::error::HttpError;
+    use crate::http::error::ErrorKind;
     use crate::http::request::HttpRequest;
+    use crate::http::response::Response;
     use crate::routing::router::Router;
     use async_trait::async_trait;
     use hyper::Method;
     use std::sync::LazyLock;
-    use crate::http::response::Response;
 
     static ROUTER: LazyLock<Router> = LazyLock::new(|| Router::new(register_routes));
 
@@ -652,11 +652,7 @@ mod tests {
 
     #[async_trait]
     impl Action for Generic {
-        async fn handle(
-            &self,
-            _app: &App,
-            _request: HttpRequest,
-        ) -> Result<Response, HttpError> {
+        async fn handle(&self, _app: &App, _request: HttpRequest) -> Result<Response, ErrorKind> {
             Ok(Response::html("hello".to_string()))
         }
     }

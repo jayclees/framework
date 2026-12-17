@@ -1,8 +1,8 @@
 use crate::action::Action;
-use crate::http::error::HttpError;
+use crate::http::error::ErrorKind;
 use crate::routing::route::{Reconciled, Route};
 use hyper::body::Incoming;
-use hyper::{Method, Request};
+use hyper::{Method, Request, StatusCode};
 use std::cell::RefCell;
 
 #[derive(Debug)]
@@ -233,12 +233,7 @@ impl Router {
         self
     }
 
-    pub fn headn<A: Action + 'static>(
-        &mut self,
-        path: &str,
-        action: A,
-        name: &str,
-    ) -> &mut Router {
+    pub fn headn<A: Action + 'static>(&mut self, path: &str, action: A, name: &str) -> &mut Router {
         self.add(Method::HEAD, path, action, |route| route.name(name));
 
         self
@@ -364,7 +359,7 @@ impl Router {
     pub fn resolve(
         &self,
         request: &Request<Incoming>,
-    ) -> Result<Option<(&Route, RefCell<Vec<Reconciled>>)>, HttpError> {
+    ) -> Result<Option<(&Route, RefCell<Vec<Reconciled>>)>, ErrorKind> {
         self.resolve_inner(request.uri().path(), request.method())
     }
 
@@ -373,7 +368,7 @@ impl Router {
         &self,
         path: &str,
         method: &Method,
-    ) -> Result<Option<(&Route, RefCell<Vec<Reconciled>>)>, HttpError> {
+    ) -> Result<Option<(&Route, RefCell<Vec<Reconciled>>)>, ErrorKind> {
         // todo need to get all routes that match, then we need to check to see if
         // todo request method matches any of them. e.g. PUT request must have a
         // todo route with a PUT.
@@ -384,7 +379,7 @@ impl Router {
             let (is_match, reconciled) = route.is_match(path);
             if is_match {
                 return if method != route.get_method() {
-                    Err(HttpError::new(405, "Method not allowed".to_string()))
+                    Err(ErrorKind::http(StatusCode::METHOD_NOT_ALLOWED, None))
                 } else {
                     Ok(Some((route, reconciled)))
                 };
