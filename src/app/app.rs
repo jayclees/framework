@@ -13,6 +13,7 @@ use serde_json::{Value, json};
 use std::any::Any;
 use std::env;
 use std::net::ToSocketAddrs;
+use std::path::PathBuf;
 use std::sync::Arc;
 use tokio::net::TcpListener;
 
@@ -54,8 +55,7 @@ impl App {
     }
 
     pub fn state<A: Any>(&self) -> &A {
-        &self
-            .state
+        self.state
             .as_ref()
             .expect("App state not set.")
             .downcast_ref::<A>()
@@ -63,40 +63,31 @@ impl App {
     }
 
     pub async fn template(&self, view: &str, data: Option<Value>) -> Result<String, ErrorKind> {
-        let result = Client::builder()
-            .build()
-            .unwrap()
-            .post(format!(
-                "http://{}",
-                env::var("VIEW_URL")
-                    .expect("VIEW_URL env not found.")
-                    .to_socket_addrs()
-                    .unwrap()
-                    .next()
-                    .unwrap()
-            ))
+        let addr = env::var("VIEW_URL")
+            .expect("VIEW_URL env not found.")
+            .to_socket_addrs()?
+            .next()
+            .unwrap();
+        let response = Client::builder()
+            .build()?
+            // todo pull scheme into config as well, in case you need to make requests externally
+            .post(format!("http://{addr}"))
             .header("Accept", "text/html")
             .json(&json!({
                 "view": view,
                 "data": data.unwrap_or_else(|| json!({})),
             }))
             .send()
-            .await;
-        dbg!(view, &result);
+            .await?;
 
-        match result {
-            Ok(response) => {
-                if response.status().as_u16() >= 400 {
-                    return Err(ErrorKind::view(
-                        view.to_owned(),
-                        response.text().await.unwrap(),
-                    ));
-                }
-
-                Ok(response.text().await.unwrap())
-            }
-            Err(error) => Err(ErrorKind::view(view.to_owned(), error.to_string())),
+        if response.status().as_u16() >= 400 {
+            return Err(ErrorKind::view(
+                PathBuf::from(view).display().to_string(),
+                response.json().await?,
+            ));
         }
+
+        Ok(response.text().await?)
     }
 
     pub fn db(&self) -> Option<&DatabaseConnection> {
@@ -131,8 +122,8 @@ impl App {
         if json {
             return Response::json(json!({
                 "code": status.as_u16(),
-                "message": error.msg()}
-            ))
+                "message": error.msg()
+            }))
             .consume();
         }
 
@@ -142,6 +133,7 @@ impl App {
                 Some(json!({
                     "code": status.as_u16(),
                     "message": error.msg(),
+                    // "json": error.json(),
                 })),
             )
             .await;
@@ -151,7 +143,7 @@ impl App {
             Err(err) => {
                 // todo send errors only if app is in local mode
                 Response::text(format!(
-                    "Error sending request to view server.\nStatus: {}\nMessage: {err}",
+                    "View server seems to be down.\nStatus: {}\nMessage: {err}",
                     status
                 ))
                 .status(StatusCode::INTERNAL_SERVER_ERROR)
